@@ -32,7 +32,7 @@ function arg(name: string, fallback?: string): string | undefined {
 }
 const BASE = (arg("base", process.env.LOAD_BASE ?? "http://localhost:5173") as string).replace(/\/+$/, "");
 const PLAYERS = Math.max(1, Number(arg("players", "100")));
-const ROUNDS = Math.min(12, Math.max(3, Number(arg("rounds", "3"))));
+const ROUNDS = Math.min(13, Math.max(3, Number(arg("rounds", "3"))));
 const SECONDS = Math.min(60, Math.max(10, Number(arg("seconds", "15"))));
 const PIN = arg("pin", process.env.HOST_PIN);
 const REALTIME = arg("realtime") === "true";
@@ -133,6 +133,8 @@ async function playRound(p: Player, snap: LiveSnapshot, deadlineLocal: number) {
     await sleep(rand(200, 700)); // reads "Did you mean …?" and presses Enter
     res = await send(typo ?? right, true);
   }
+  // Autocorrect off (the default): the typo is rejected, so they type it properly.
+  if (typo && res?.status === "rejected") res = await send(right);
   if (res?.status === "locked") p.locked.add(q.index);
 }
 

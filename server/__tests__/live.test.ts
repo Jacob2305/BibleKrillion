@@ -10,6 +10,10 @@ import { BOT_NAMES, botPick, visibleSubs } from "../live-bots";
 import type { Broadcaster } from "../live-broadcast";
 import { MemoryLiveStore } from "../live-store";
 
+// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
+afterEach(() => vi.unstubAllEnvs());
+
 const T0 = Date.parse("2026-11-20T23:00:00Z");
 
 /** A one-letter typo of some answer that the matcher corrects (a "fuzzy" match). */
@@ -88,19 +92,19 @@ afterEach(() => {
 });
 
 describe("creating a room", () => {
-  it("returns a host token, a 4-letter code and the event's 12 prompts in order", async () => {
+  it("returns a host token, a 4-letter code and the event's 13 prompts in order", async () => {
     const env = setup();
     const { status, data } = await env.create();
     expect(status).toBe(200);
     expect(data.snapshot.code).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
-    expect(data.snapshot).toMatchObject({ phase: "lobby", roundIndex: -1, roundCount: 12, playerCount: 0, closed: false });
+    expect(data.snapshot).toMatchObject({ phase: "lobby", roundIndex: -1, roundCount: 13, playerCount: 0, closed: false });
     expect(data.host.prompts.map((p) => p.id)).toEqual([...EVENT_PROMPT_IDS]);
     expect(data.realtime?.topic).toMatch(/^room:/);
   });
 
   it("every event prompt exists in the bank, with no repeats", () => {
-    expect(EVENT_PROMPT_IDS).toHaveLength(12);
-    expect(new Set(EVENT_PROMPT_IDS).size).toBe(12);
+    expect(EVENT_PROMPT_IDS).toHaveLength(13);
+    expect(new Set(EVENT_PROMPT_IDS).size).toBe(13);
     for (const id of EVENT_PROMPT_IDS) expect(getPrompt(id), id).toBeDefined();
   });
 
@@ -113,7 +117,7 @@ describe("creating a room", () => {
   it("clamps the settings", async () => {
     const env = setup();
     const { data } = await env.create({ rounds: 50, seconds: 2, teams: true });
-    expect(data.snapshot).toMatchObject({ roundCount: 12, seconds: 10, teams: true });
+    expect(data.snapshot).toMatchObject({ roundCount: 13, seconds: 10, teams: true });
   });
 
   it("allows up to 120 seconds a prompt", async () => {

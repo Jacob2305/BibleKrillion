@@ -17,6 +17,10 @@ import { createPracticeHandler } from "../practice";
 import { createReviewHandler } from "../review";
 import { signToken } from "../tokens";
 
+// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
+afterEach(() => vi.unstubAllEnvs());
+
 const T0 = Date.parse("2026-11-20T20:00:00Z");
 const AI_ANSWER = "Zz Testperson";
 const VALID: Verdict = { valid: true, canonical: AI_ANSWER, reference: "Genesis 1:1", reason: "Test verdict." };

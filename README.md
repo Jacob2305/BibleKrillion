@@ -67,6 +67,12 @@ Max 700 per dive; 1 point = 10 m of depth. Dive rating: 0–150 Plankton, 151–
 
 ## Matching
 
+> **Autocorrect is OFF by default:** players must spell the answer exactly (or type a listed alias). Case, punctuation,
+> accents and the leading words below still don't matter, but "Nehemia" is just wrong: no "Did you mean …?", and the AI
+> judge can't swap in a different spelling either. To bring autocorrect back, set `AUTOCORRECT=on` (in `.env.local`, and in
+> Vercel's environment variables, then redeploy), or flip `AUTOCORRECT_DEFAULT` in `server/config.ts`.
+> Everything below about fuzzy matching applies only when it's on.
+
 Answers are normalized (lowercase, accents/punctuation stripped, leading *the / st / saint / king /
 prophet / apostle* dropped, "First/1st/I Kings" → "1 kings"), then matched exact-or-alias first, then
 fuzzy (Levenshtein ≤1 edit for terms ≤5 chars, ≤2 for longer; terms under 3 chars must be exact).
@@ -111,7 +117,7 @@ A JSON array of prompts. Each answer sits on one line so it's easy to review and
 
 For a room full of people with one projector.
 
-1. **Host** opens `/host` on a laptop, picks prompts (3–12), seconds per prompt, and teams on/off, then clicks **Create room**.
+1. **Host** opens `/host` on a laptop, picks prompts (3–13), seconds per prompt, and teams on/off, then clicks **Create room**.
    If `HOST_PIN` is set, the page asks for it.
 2. Click **Open projector screen**, drag that window to the projector and press F11. It shows the 4-letter room code,
    a QR code to `/join?code=XXXX`, and the names as people join.

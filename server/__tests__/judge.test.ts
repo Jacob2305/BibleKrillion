@@ -17,6 +17,10 @@ import {
 } from "../judge";
 import { MemoryJudgeStore } from "../judge-store";
 
+// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
+afterEach(() => vi.unstubAllEnvs());
+
 const OPEN = allPrompts().find((p) => !p.closed_set && p.answers.length > 5)!;
 const CLOSED = allPrompts().find((p) => p.closed_set)!;
 const T0 = Date.parse("2026-11-20T20:00:00Z");

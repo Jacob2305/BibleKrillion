@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnswerResponse, DiveStartResponse, PromptBeginResponse } from "../../lib/game/api-types";
 import { normalizeAnswer } from "../../lib/game/normalize";
 import { allPrompts, getPrompt, pickRandomPromptIds } from "../bank";
@@ -6,6 +6,10 @@ import { SUBMIT_GRACE_MS } from "../config";
 import { MESSAGES, createPracticeHandler } from "../practice";
 import { MemoryTierStore, type TierStore } from "../tier-store";
 import { signToken, verifyToken } from "../tokens";
+
+// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
+afterEach(() => vi.unstubAllEnvs());
 
 const T0 = 1_800_000_000_000;
 

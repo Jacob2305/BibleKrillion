@@ -56,7 +56,7 @@ export interface LiveDeps {
 }
 
 export const MAX_PLAYERS = 150;
-export const ROUND_LIMITS = { min: 3, max: 12 } as const;
+export const ROUND_LIMITS = { min: 3, max: 13 } as const;
 export const SECOND_LIMITS = { min: 10, max: 120 } as const;
 /** A new room plays the whole event set (server/event-set.ts). */
 export const DEFAULT_ROUNDS = Math.min(ROUND_LIMITS.max, Math.max(ROUND_LIMITS.min, EVENT_PROMPT_IDS.length));

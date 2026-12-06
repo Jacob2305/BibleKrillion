@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnswerResponse, DailyFinishResponse, DiveStartResponse, PromptBeginResponse } from "../../lib/game/api-types";
 import { allPrompts, getPrompt, matchPrompt } from "../bank";
+import { pointsForTier, type AnswerTier } from "../../lib/game/scoring";
 import { SUBMIT_GRACE_MS } from "../config";
 import { DAILY_MESSAGES, cleanNickname, createDailyHandler } from "../daily";
 import { NO_REPEAT_DAYS, SCHEDULE_EPOCH, dailyPromptIds, dayKey, seededRandom } from "../daily-schedule";
 import { MemoryDailyStore } from "../daily-store";
+
+// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
+afterEach(() => vi.unstubAllEnvs());
 
 // 2026-11-20 15:00 New York (EST, UTC-5)
 const T0 = Date.parse("2026-11-20T20:00:00Z");
@@ -39,6 +44,12 @@ function setup() {
 function answerFor(promptId: string, tier?: string): string {
   const p = getPrompt(promptId)!;
   return (p.answers.find((a) => a.tier === tier && !a.generic_for) ?? p.answers.find((a) => !a.generic_for)!).canonical;
+}
+
+/** Tier of the answer answerFor() picks. */
+function answerTier(promptId: string, tier?: string): AnswerTier {
+  const canonical = answerFor(promptId, tier);
+  return getPrompt(promptId)!.answers.find((a) => a.canonical === canonical)!.tier;
 }
 
 /** Plays a whole dive: accepted answers everywhere except `missAt`. */
@@ -147,6 +158,11 @@ describe("daily: start", () => {
       } catch {
         /* this prompt has no simple one-word answer; try the next */
       }
+    }
+    // Prompts are played in order: clear any earlier ones first.
+    for (let j = 0; j < found!.i; j++) {
+      const { data: earlier } = await env.beginAt(start.dive, j);
+      expect((await env.answer(earlier.promptToken, answerFor(dailyPromptIds(start.day!)[j]!))).data.status).toBe("accepted");
     }
     const { data: b } = await env.beginAt(start.dive, found!.i);
     expect((await env.answer(b.promptToken, found!.typo)).data).toEqual({ status: "confirm", suggestion: found!.canonical });
@@ -264,7 +280,12 @@ describe("daily: finish", () => {
         return env.call<DailyFinishResponse>({ action: "finish", dive: s.dive });
       }),
     );
-    expect(others.map((o) => o.data.total)).toEqual([70, 60]);
+    // Expected totals from the answers actually played (the day's lineup depends on the whole bank,
+    // and not every prompt has a plankton answer, so answerFor may fall back to another tier).
+    const ids = dailyPromptIds(me.day!);
+    const pointsAt = (i: number) => pointsForTier(answerTier(ids[i]!, "plankton"));
+    const allPlankton = ids.reduce((n, _, i) => n + pointsAt(i), 0);
+    expect(others.map((o) => o.data.total)).toEqual([allPlankton, allPlankton - pointsAt(2)]);
     const again = await env.call<DailyFinishResponse>({ action: "finish", dive: me.dive });
     expect(again.data).toMatchObject({ players: 3, shallower: 2 });
     const third = again.data.distribution[2]!;

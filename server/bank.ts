@@ -6,6 +6,7 @@ import type { PromptReveal, PublicPrompt, RevealAnswer } from "../lib/game/api-t
 import { buildPromptMatcher, type Bank, type BankAnswer, type BankPrompt } from "../lib/game/bank.js";
 import type { Matcher, MatchResult } from "../lib/game/matching.js";
 import { pointsForTier, type AnswerTier } from "../lib/game/scoring.js";
+import { autocorrectEnabled } from "./config.js";
 
 const BANK = bankJson as unknown as Bank;
 const BY_ID = new Map(BANK.map((p) => [p.id, p]));
@@ -35,11 +36,17 @@ export function withTiers(prompt: BankPrompt, overrides: Readonly<Record<string,
   };
 }
 
-/** Match player text against one prompt (matchers are built once per warm instance). */
-export function matchPrompt(prompt: BankPrompt, text: string): MatchResult<BankAnswer> {
+/**
+ * Match player text against one prompt (matchers are built once per warm instance).
+ * With autocorrect off (the default, see server/config.ts) only exact/alias matches
+ * count: a near-miss spelling is "no_match", never a "Did you mean …?".
+ */
+export function matchPrompt(prompt: BankPrompt, text: string, options: { fuzzy?: boolean } = {}): MatchResult<BankAnswer> {
   let matcher = MATCHERS.get(prompt.id);
   if (!matcher) MATCHERS.set(prompt.id, (matcher = buildPromptMatcher(BY_ID.get(prompt.id) ?? prompt)));
   const result = matcher(text);
+  const fuzzy = options.fuzzy ?? autocorrectEnabled();
+  if (!fuzzy && (result.kind === "fuzzy" || (result.kind === "ambiguous" && result.via === "fuzzy"))) return { kind: "no_match" };
   // The matcher is built from the bank; hand back this prompt's (possibly re-tiered) answer.
   if ((result.kind === "exact" || result.kind === "fuzzy") && prompt.answers[result.index]?.canonical === result.answer.canonical) {
     return { ...result, answer: prompt.answers[result.index]! };

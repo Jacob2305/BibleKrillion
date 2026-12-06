@@ -16,7 +16,7 @@ export default function Practice() {
           </p>
           <ul className="space-y-1.5 text-cloud-50/70">
             <li>• Not in the bank? Keep trying until time runs out.</li>
-            <li>• Close spellings count. Shared names like “James” count too, but being specific rises higher.</li>
+            <li>• Spell answers right: close isn't enough. Shared names like “James” count too, but being specific rises higher.</li>
             <li>• Practice scores aren't saved. Play as often as you like.</li>
           </ul>
         </div>

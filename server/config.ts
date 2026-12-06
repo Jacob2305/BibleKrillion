@@ -21,3 +21,18 @@ export const MAX_ANSWER_LENGTH = 100;
 export function isDeployed(): boolean {
   return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
 }
+
+/**
+ * Autocorrect: fuzzy "Did you mean …?" suggestions for misspelled answers, plus
+ * the AI judge's spelling fixes. OFF by default (answers must be typed exactly,
+ * or as a listed alias; case, punctuation and "the/saint/king…" still don't
+ * matter). Turn it back on with AUTOCORRECT=on, or flip the default here.
+ */
+const AUTOCORRECT_DEFAULT = false;
+
+export function autocorrectEnabled(): boolean {
+  const v = (process.env.AUTOCORRECT ?? "").trim().toLowerCase();
+  if (["on", "true", "1", "yes"].includes(v)) return true;
+  if (["off", "false", "0", "no"].includes(v)) return false;
+  return AUTOCORRECT_DEFAULT;
+}

@@ -221,7 +221,7 @@ function PlayingView({
             {feedback.message}
           </span>
         ) : (
-          <span className="text-cloud-50/50">Rarer right answers rise higher. Close spellings are fine.</span>
+          <span className="text-cloud-50/50">Rarer right answers rise higher. Spelling counts.</span>
         )}
       </p>
     </div>

@@ -14,9 +14,9 @@ import { HostAnswers } from "../live/HostAnswers";
 import { ConnectionNote, Leaderboard, Podium, QrCode, TeamBoard } from "../live/ui";
 import { useLiveRoom, type LiveData } from "../live/useLiveRoom";
 
-const ROUND_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const ROUND_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 /** New rooms play the whole event set (server/event-set.ts). */
-const DEFAULT_ROUNDS = 12;
+const DEFAULT_ROUNDS = 13;
 const SECOND_OPTIONS = [10, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120];
 
 interface Active {

@@ -4,7 +4,7 @@
  * random from the rest of the bank. `npm test` checks every id exists.
  */
 export const EVENT_PROMPT_IDS: readonly string[] = [
-  "fire-stories",
+  "names-of-god",
   "el-names",
   "iah-names",
   "luke-names",
@@ -16,4 +16,5 @@ export const EVENT_PROMPT_IDS: readonly string[] = [
   "dreamers",
   "israels-enemies",
   "instruments",
+  "name-changes",
 ];

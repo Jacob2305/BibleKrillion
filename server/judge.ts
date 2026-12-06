@@ -17,6 +17,7 @@ import { checkReference } from "../lib/game/books.js";
 import { normalizeAnswer } from "../lib/game/normalize.js";
 import { pointsForTier } from "../lib/game/scoring.js";
 import { matchPrompt } from "./bank.js";
+import { autocorrectEnabled } from "./config.js";
 import { dayKey } from "./daily-schedule.js";
 import { getJudgeStore, type CachedVerdict, type JudgeStore } from "./judge-store.js";
 
@@ -71,7 +72,7 @@ export interface JudgeDeps {
 export type JudgeResult =
   | { kind: "bank"; answer: BankAnswer }
   | { kind: "accepted"; canonical: string; reference: string; cached: boolean }
-  | { kind: "rejected"; reason: "closed_set" | "disabled" | "too_short" | "invalid" | "rate_limited" | "error" };
+  | { kind: "rejected"; reason: "closed_set" | "disabled" | "too_short" | "invalid" | "rate_limited" | "error" | "not_exact" };
 
 /**
  * What to ask "Did you mean …?" about before locking a judge ruling, or null to
@@ -93,7 +94,8 @@ export function aiRevealAnswer(canonical: string, reference: string): RevealAnsw
 }
 
 function bankAnswerFor(prompt: BankPrompt, name: string): BankAnswer | null {
-  const m = matchPrompt(prompt, name);
+  // The model's own spelling of a bank answer: map it leniently (the player never sees this unasked).
+  const m = matchPrompt(prompt, name, { fuzzy: true });
   return m.kind === "exact" || m.kind === "fuzzy" ? m.answer : null;
 }
 
@@ -125,6 +127,13 @@ export function checkVerdict(raw: Verdict): Verdict {
  * player on one prompt (for the per-prompt rate limit).
  */
 export async function judgeUnlisted(input: { prompt: BankPrompt; raw: string; callerKey: string }, deps: JudgeDeps): Promise<JudgeResult> {
+  const verdict = await askJudge(input, deps);
+  // Autocorrect off: the judge may rule on what was typed, but never fill in a different spelling or answer.
+  if (!autocorrectEnabled() && judgeSuggestion(input.raw, verdict)) return { kind: "rejected", reason: "not_exact" };
+  return verdict;
+}
+
+async function askJudge(input: { prompt: BankPrompt; raw: string; callerKey: string }, deps: JudgeDeps): Promise<JudgeResult> {
   const { prompt, raw } = input;
   if (prompt.closed_set) return { kind: "rejected", reason: "closed_set" };
   const config = deps.config();
