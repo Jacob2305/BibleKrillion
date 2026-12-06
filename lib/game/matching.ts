@@ -7,6 +7,17 @@
  * Rules:
  *  - Input and every bank term (canonical + aliases) go through `normalizeAnswer`.
  *  - An exact or alias match always beats a fuzzy one.
+ *  - Small words don't matter: if the input matches a term once filler words
+ *    ("the", "of", "and", "my", "who", "to"…) are ignored on both sides, it counts
+ *    as an exact match ("Alpha Omega" = "Alpha and Omega", "Lord who heals" =
+ *    "The LORD Who Heals You"). This is not a spelling fix, so it never asks
+ *    "Did you mean …?". If two answers look the same without their small words,
+ *    only the full wording counts for them.
+ *  - Dashes and spaces inside a name don't matter either: "zaphenathpaneah",
+ *    "Zaphenath Paneah" and "Zaphenath-Paneah" are the same, as are "benoni" and
+ *    "Ben-Oni". Compared with every space removed (with and without the small
+ *    words), checked after the small-words step; same "single answer only" rule,
+ *    and also an exact match, not a spelling fix.
  *  - Fuzzy matching is lenient (the server always asks "Did you mean …?" before
  *    accepting a fuzzy match, so a generous guess costs nothing):
  *      · edit distance where a swapped letter pair counts as 1 edit,
@@ -87,6 +98,28 @@ function fuzzyDistance(input: string, inputSkel: string, term: string, termSkel:
   return Math.min(raw, typoDistance(inputSkel, termSkel, max));
 }
 
+/** Words a player may leave out (or add) without it mattering. */
+export const FILLER_WORDS: ReadonlySet<string> = new Set([
+  "a", "an", "the", "of", "and", "to", "is", "my", "our", "your", "you", "thy", "thee", "who", "that",
+]);
+
+/** A normalized term without its filler words ("alpha and the omega" -> "alpha omega"). Never empty unless the term is. */
+export function withoutFiller(normalized: string): string {
+  const words = normalized.split(" ").filter((w) => w && !FILLER_WORDS.has(w));
+  return words.length ? words.join(" ") : normalized;
+}
+
+/**
+ * Run-together keys for a normalized term: all spaces removed, with and without the
+ * small words ("zaphenath paneah" -> ["zaphenathpaneah"]; "you are the god who sees"
+ * -> ["youarethegodwhosees", "aregodsees"]).
+ */
+export function compactKeys(normalized: string): string[] {
+  const full = normalized.replace(/ /g, "");
+  const loose = withoutFiller(normalized).replace(/ /g, "");
+  return full === loose ? [full] : [full, loose];
+}
+
 /** All normalized, de-duplicated terms (canonical first, then aliases) for one answer. */
 export function termsFor(answer: MatchableAnswer): string[] {
   const out: string[] = [];
@@ -142,6 +175,8 @@ export function buildMatcher<A extends MatchableAnswer>(
   const stripPrefixes = options.stripPrefixes ?? [];
   const entries: { term: string; skel: string; index: number; maxEdits: number }[] = [];
   const exact = new Map<string, Set<number>>();
+  const loose = new Map<string, { term: string; owners: Set<number> }>();
+  const compact = new Map<string, { term: string; owners: Set<number> }>();
 
   answers.forEach((answer, index) => {
     for (const term of termsFor(answer)) {
@@ -149,6 +184,15 @@ export function buildMatcher<A extends MatchableAnswer>(
       let owners = exact.get(term);
       if (!owners) exact.set(term, (owners = new Set()));
       owners.add(index);
+      const key = withoutFiller(term);
+      const hit = loose.get(key);
+      if (hit) hit.owners.add(index);
+      else loose.set(key, { term, owners: new Set([index]) });
+      for (const ckey of compactKeys(term)) {
+        const chit = compact.get(ckey);
+        if (chit) chit.owners.add(index);
+        else compact.set(ckey, { term, owners: new Set([index]) });
+      }
     }
   });
 
@@ -166,6 +210,26 @@ export function buildMatcher<A extends MatchableAnswer>(
         return { kind: "exact", answer: answers[index]!, index, term: variant };
       }
       return { kind: "ambiguous", via: "exact", candidates: indexes.map((i) => answers[i]!) };
+    }
+
+    // 1b. Same words once the small ones are ignored. Only when that points at a single answer.
+    for (const variant of variants) {
+      const hit = loose.get(withoutFiller(variant));
+      if (hit && hit.owners.size === 1) {
+        const index = [...hit.owners][0]!;
+        return { kind: "exact", answer: answers[index]!, index, term: hit.term };
+      }
+    }
+
+    // 1c. Same letters once dashes/spaces (and small words) are ignored ("benoni" = "Ben-Oni"). Single answer only.
+    for (const variant of variants) {
+      for (const ckey of compactKeys(variant)) {
+        const hit = compact.get(ckey);
+        if (hit && hit.owners.size === 1) {
+          const index = [...hit.owners][0]!;
+          return { kind: "exact", answer: answers[index]!, index, term: hit.term };
+        }
+      }
     }
 
     // 2. Fuzzy match: best (distance, tie-break key) per answer, within that term's allowance.

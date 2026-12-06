@@ -72,6 +72,13 @@ Max 700 per dive; 1 point = 10 m of depth. Dive rating: 0–150 Plankton, 151–
 > judge can't swap in a different spelling either. To bring autocorrect back, set `AUTOCORRECT=on` (in `.env.local`, and in
 > Vercel's environment variables, then redeploy), or flip `AUTOCORRECT_DEFAULT` in `server/config.ts`.
 > Everything below about fuzzy matching applies only when it's on.
+>
+> **Small words never matter** (autocorrect on or off): "the, a, an, of, and, to, is, my, our, your, you, thy, thee, who,
+> that" are ignored on both sides, so "Lord Hosts" = "The LORD of Hosts" and "Abram to Abraham" = "Abram - Abraham". It
+> counts straight away (no "Did you mean"). If two answers of a prompt look the same without their small words, only their
+> full wording counts. The list is `FILLER_WORDS` in `lib/game/matching.ts`. **Dashes are optional** too: a name can be
+> typed with dashes, spaces or run together ("Zaphenath-Paneah" = "Zaphenath Paneah" = "zaphenathpaneah", "benoni" =
+> "Ben-Oni"), so the bank needs no no-dash aliases. Same rules: counts straight away, and only if it fits a single answer.
 
 Answers are normalized (lowercase, accents/punctuation stripped, leading *the / st / saint / king /
 prophet / apostle* dropped, "First/1st/I Kings" → "1 kings"), then matched exact-or-alias first, then

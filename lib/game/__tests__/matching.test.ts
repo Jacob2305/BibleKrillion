@@ -265,3 +265,86 @@ describe("findFuzzyCollisions (validator helper)", () => {
     expect(findFuzzyCollisions([{ canonical: "Abijah" }, { canonical: "Uzziah" }])).toEqual([]);
   });
 });
+
+describe("small words don't matter", () => {
+  const names: MatchableAnswer[] = [
+    { canonical: "The LORD of Hosts" },
+    { canonical: "Alpha and Omega" },
+    { canonical: "The LORD Who Heals You" },
+    { canonical: "The Ancient of Days" },
+    { canonical: "Rock" },
+    { canonical: "The Rock of Ages" },
+  ];
+  const match = buildMatcher(names);
+
+  it("matches when filler words are left out or added, as an exact match (no 'Did you mean')", () => {
+    for (const [input, canonical] of [
+      ["Lord Hosts", "The LORD of Hosts"],
+      ["lord of the hosts", "The LORD of Hosts"],
+      ["Alpha Omega", "Alpha and Omega"],
+      ["the alpha and the omega", "Alpha and Omega"],
+      ["Lord who heals", "The LORD Who Heals You"],
+      ["Ancient Days", "The Ancient of Days"],
+      ["rock ages", "The Rock of Ages"],
+    ] as const) {
+      const r = match(input);
+      expect(r.kind, input).toBe("exact");
+      expect(outcome(r), input).toBe(canonical);
+    }
+  });
+
+  it("still needs every real word", () => {
+    expect(outcome(match("Lord"))).not.toBe("The LORD of Hosts");
+    expect(outcome(match("Omega"))).not.toBe("Alpha and Omega");
+  });
+
+  it("two answers that look the same without small words need their full wording", () => {
+    const m = buildMatcher<MatchableAnswer>([{ canonical: "Son of Man" }, { canonical: "Son and Man" }]);
+    expect(m("son man").kind).not.toBe("exact"); // only a (confirmable) fuzzy guess at most
+    expect(outcome(m("son of man"))).toBe("Son of Man");
+  });
+});
+
+describe("dashes and spaces inside names don't matter", () => {
+  const names: MatchableAnswer[] = [
+    { canonical: "Joseph - Zaphenath-Paneah" },
+    { canonical: "Ben-Oni - Benjamin" },
+    { canonical: "Gideon - Jerub-baal" },
+    { canonical: "The-Lord-Will-Provide" },
+    { canonical: "You-Are-the-God-Who-Sees" },
+    { canonical: "El Bethel" },
+  ];
+  const match = buildMatcher(names);
+
+  it("matches run-together or spaced-out spellings as an exact match (no 'Did you mean')", () => {
+    for (const [input, canonical] of [
+      ["Joseph - Zaphenathpaneah", "Joseph - Zaphenath-Paneah"],
+      ["joseph zaphenath paneah", "Joseph - Zaphenath-Paneah"],
+      ["Joseph to Zaphenathpaneah", "Joseph - Zaphenath-Paneah"],
+      ["Benoni - Benjamin", "Ben-Oni - Benjamin"],
+      ["benoni benjamin", "Ben-Oni - Benjamin"],
+      ["Gideon Jerubbaal", "Gideon - Jerub-baal"],
+      ["lord will provide", "The-Lord-Will-Provide"],
+      ["lordwillprovide", "The-Lord-Will-Provide"],
+      ["youarethegodwhosees", "You-Are-the-God-Who-Sees"],
+      ["Elbethel", "El Bethel"],
+    ] as const) {
+      const r = match(input);
+      expect(r.kind, input).toBe("exact");
+      expect(outcome(r), input).toBe(canonical);
+    }
+  });
+
+  it("only when the run-together spelling points at a single answer", () => {
+    const m = buildMatcher<MatchableAnswer>([{ canonical: "Ben Oni" }, { canonical: "Beno Ni" }]);
+    expect(m("benoni").kind).not.toBe("exact");
+    expect(outcome(m("ben oni"))).toBe("Ben Oni");
+  });
+
+  it("an exact match still beats a run-together one", () => {
+    const m = buildMatcher<MatchableAnswer>([{ canonical: "Elbethel" }, { canonical: "El Bethel" }]);
+    expect(outcome(m("el bethel"))).toBe("El Bethel");
+    expect(outcome(m("elbethel"))).toBe("Elbethel");
+    expect(m("el-beth-el").kind).not.toBe("exact"); // run-together form fits both: not accepted
+  });
+});
