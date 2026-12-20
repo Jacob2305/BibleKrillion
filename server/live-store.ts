@@ -31,6 +31,8 @@ export interface LiveRoom {
   tierOverrides: TierOverrides;
   /** Reveal phase: what the projector shows (the host picks). */
   revealView: LiveRevealView;
+  /** The host's autocorrect switch for this room; null = the app's default (server/config.ts). */
+  autocorrect: boolean | null;
 }
 
 export type TierOverrides = Record<string, Record<string, AnswerTier>>;
@@ -70,7 +72,7 @@ export interface LiveRoundRecord {
 }
 
 export type RoomPatch = Partial<
-  Pick<LiveRoom, "phase" | "roundIndex" | "promptIds" | "seconds" | "teams" | "openedAt" | "deadline" | "endedAt" | "tierOverrides" | "revealView">
+  Pick<LiveRoom, "phase" | "roundIndex" | "promptIds" | "seconds" | "teams" | "openedAt" | "deadline" | "endedAt" | "tierOverrides" | "revealView" | "autocorrect">
 >;
 
 export interface NewPlayer {
@@ -144,6 +146,7 @@ export class MemoryLiveStore implements LiveStore {
       endedAt: null,
       tierOverrides: {},
       revealView: "climb",
+      autocorrect: null,
     };
     this.rooms.set(room.id, room);
     return structuredClone(room);
@@ -251,6 +254,8 @@ interface RoomRow {
   tier_overrides?: TierOverrides | null;
   /** Added by migration 0006 (absent before it runs). */
   reveal_view?: LiveRevealView | null;
+  /** Added by migration 0008 (absent before it runs). */
+  autocorrect?: boolean | null;
 }
 
 interface PlayerRow {
@@ -296,6 +301,7 @@ const toRoom = (r: RoomRow): LiveRoom => ({
   endedAt: ms(r.ended_at),
   tierOverrides: r.tier_overrides ?? {},
   revealView: r.reveal_view === "answers" || r.reveal_view === "given" ? r.reveal_view : "climb",
+  autocorrect: r.autocorrect ?? null,
 });
 
 const toPlayer = (p: PlayerRow): LivePlayer => ({
@@ -331,6 +337,9 @@ function fail(what: string, error: { message: string }): never {
   }
   if (/reveal_view/.test(error.message)) {
     throw new HttpError(503, "Projector views need a database update: run supabase/migrations/0006_reveal_view.sql in the Supabase SQL Editor.", "migration");
+  }
+  if (/autocorrect/.test(error.message)) {
+    throw new HttpError(503, "The autocorrect switch needs a database update: run supabase/migrations/0008_autocorrect.sql in the Supabase SQL Editor.", "migration");
   }
   if (/tier_overrides|is_bot/.test(error.message)) {
     throw new HttpError(503, "Host tools need a database update: run supabase/migrations/0004_host_tools.sql in the Supabase SQL Editor.", "migration");
@@ -394,6 +403,7 @@ export class SupabaseLiveStore implements LiveStore {
     if (patch.endedAt !== undefined) row.ended_at = iso(patch.endedAt);
     if (patch.tierOverrides !== undefined) row.tier_overrides = patch.tierOverrides;
     if (patch.revealView !== undefined) row.reveal_view = patch.revealView;
+    if (patch.autocorrect !== undefined) row.autocorrect = patch.autocorrect;
     const { data, error } = await this.db.from("rooms").update(row).eq("id", id).eq("version", expectedVersion).select("*").maybeSingle();
     if (error) fail("rooms update", error);
     return data ? toRoom(data as RoomRow) : null;

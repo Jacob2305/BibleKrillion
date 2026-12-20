@@ -29,7 +29,7 @@ import type {
 } from "../lib/game/live-types.js";
 import { isAnswerTier, pointsForTier, type AnswerTier } from "../lib/game/scoring.js";
 import { allPrompts, getPrompt, matchPrompt, publicPrompt, revealFor } from "./bank.js";
-import { MAX_ANSWER_LENGTH, SUBMIT_GRACE_MS, promptSeconds } from "./config.js";
+import { MAX_ANSWER_LENGTH, SUBMIT_GRACE_MS, autocorrectEnabled, promptSeconds } from "./config.js";
 import { HttpError, json, readJsonBody, withErrors } from "./http.js";
 import { EVENT_PROMPT_IDS } from "./event-set.js";
 import { BOT_TEAM, addBots, botsAnswer, visibleSubs } from "./live-bots.js";
@@ -326,6 +326,11 @@ function aiAnswersFor(room: LiveRoom, subs: readonly LiveSubmission[], statuses:
   return [...out.values()].sort((a, b) => b.roundIndex - a.roundIndex || a.canonical.localeCompare(b.canonical));
 }
 
+/** Whether misspellings get a "Did you mean …?" in this room: the host's switch, else the app's default. */
+function roomAutocorrect(room: LiveRoom): boolean {
+  return room.autocorrect ?? autocorrectEnabled();
+}
+
 function hostInfo(
   room: LiveRoom,
   players: readonly LivePlayer[],
@@ -349,6 +354,7 @@ function hostInfo(
       ...(p.bot ? { bot: true as const } : {}),
     })),
     aiAnswers: aiAnswersFor(room, subs, statuses),
+    autocorrect: roomAutocorrect(room),
   };
 }
 
@@ -486,6 +492,13 @@ export async function host(body: Record<string, unknown>, deps: LiveDeps): Promi
         seconds: clampInt(body.seconds, SECOND_LIMITS.min, SECOND_LIMITS.max, room.seconds),
         teams,
       });
+      break;
+    }
+
+    case "autocorrect": {
+      // Any time, even mid-question: it applies to the next answer sent. Locked answers stay.
+      if (typeof body.on !== "boolean") throw new HttpError(400, "Autocorrect on or off?");
+      await change({ autocorrect: body.on });
       break;
     }
 
@@ -718,7 +731,8 @@ export async function answer(body: Record<string, unknown>, deps: LiveDeps): Pro
 
   const prompt = promptAt(room, room.roundIndex);
   const raw = typeof body.text === "string" ? body.text.slice(0, MAX_ANSWER_LENGTH) : "";
-  const result = matchPrompt(prompt, raw);
+  const autocorrect = roomAutocorrect(room);
+  const result = matchPrompt(prompt, raw, { fuzzy: autocorrect });
   switch (result.kind) {
     case "exact":
     case "fuzzy": {
@@ -747,7 +761,7 @@ export async function answer(body: Record<string, unknown>, deps: LiveDeps): Pro
       return { status: "empty", message: LIVE_MESSAGES.empty };
     case "no_match": {
       const callerKey = `live:${room.id}:${room.roundIndex}:${player.id}`;
-      const verdict = await judgeUnlisted({ prompt, raw, callerKey }, deps.judge ?? defaultJudgeDeps);
+      const verdict = await judgeUnlisted({ prompt, raw, callerKey, autocorrect }, deps.judge ?? defaultJudgeDeps);
       if (verdict.kind === "rejected") {
         await logRejectedAnswer({ promptId: prompt.id, raw, reason: "not_in_bank", mode: "live" });
         return { status: "rejected", message: judgeRejectionMessage(verdict.reason, LIVE_MESSAGES.rejected) };

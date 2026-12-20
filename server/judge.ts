@@ -126,10 +126,10 @@ export function checkVerdict(raw: Verdict): Verdict {
  * Rule on an answer the bank didn't recognise. `callerKey` identifies one
  * player on one prompt (for the per-prompt rate limit).
  */
-export async function judgeUnlisted(input: { prompt: BankPrompt; raw: string; callerKey: string }, deps: JudgeDeps): Promise<JudgeResult> {
+export async function judgeUnlisted(input: { prompt: BankPrompt; raw: string; callerKey: string; autocorrect?: boolean }, deps: JudgeDeps): Promise<JudgeResult> {
   const verdict = await askJudge(input, deps);
   // Autocorrect off: the judge may rule on what was typed, but never fill in a different spelling or answer.
-  if (!autocorrectEnabled() && judgeSuggestion(input.raw, verdict)) return { kind: "rejected", reason: "not_exact" };
+  if (!(input.autocorrect ?? autocorrectEnabled()) && judgeSuggestion(input.raw, verdict)) return { kind: "rejected", reason: "not_exact" };
   return verdict;
 }
 

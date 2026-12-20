@@ -256,6 +256,7 @@ function Console({ active, onExit }: { active: Active; onExit: () => void }) {
             >
               Open projector screen ↗
             </button>
+            {!snap.closed && <AutocorrectSwitch on={host.autocorrect} busy={busy !== null} act={act} />}
           </aside>
 
           <main className="min-w-0 space-y-6">
@@ -304,6 +305,27 @@ function JoinCard({ code }: { code: string }) {
 }
 
 type Act = (op: LiveHostOp, extra?: Record<string, unknown>) => Promise<void>;
+
+/** Turns "Did you mean …?" on or off for this room. Works in every phase, even mid-question. */
+function AutocorrectSwitch({ on, busy, act }: { on: boolean; busy: boolean; act: Act }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={busy}
+      onClick={() => void act("autocorrect", { on: !on })}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-night-950/80 px-4 py-3 text-left ring-2 ring-white/10 hover:bg-night-950 focus-visible:ring-4 focus-visible:ring-sun-300 focus-visible:outline-none disabled:opacity-60"
+    >
+      <span>
+        <span className="block font-semibold">Autocorrect</span>
+        <span className="block text-sm text-cloud-50/60">{on ? "Close spellings get “Did you mean…?”" : "Exact spelling only"}</span>
+      </span>
+      <span className={`shrink-0 rounded-lg px-3 py-1 font-bold ${on ? "bg-sun-400 text-night-950" : "bg-white/10 text-cloud-50"}`}>{on ? "On" : "Off"}</span>
+    </button>
+  );
+}
+
 /** Renders the full answer board for one prompt (host only). */
 type AnswersFor = (index: number) => ReactNode;
 

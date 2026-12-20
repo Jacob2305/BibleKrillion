@@ -126,6 +126,8 @@ export interface LiveHostInfo {
   players: (LivePlayerPublic & { kicked: boolean; answered: boolean; bot?: true })[];
   /** Answers the AI judge accepted in this room, for the host to approve or overrule. */
   aiAnswers: LiveAiAnswer[];
+  /** Misspellings get a "Did you mean …?" in this room (the host's switch). */
+  autocorrect: boolean;
   /** Only in replies to the "answers" and "retier" ops: one prompt's full answer list. */
   answers?: LiveHostAnswers;
 }
@@ -198,6 +200,8 @@ export type LiveHostOp =
   | "view"
   | "reorder"
   | "settings"
+  /** Turn "Did you mean …?" on or off for this room, any time (body: on). */
+  | "autocorrect"
   | "swap"
   | "start"
   | "close"

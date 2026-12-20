@@ -72,6 +72,9 @@ Max 700 per dive; 1 point = 10 m of depth. Dive rating: 0–150 Plankton, 151–
 > variables, then redeploy), or flip `AUTOCORRECT_DEFAULT` in `server/config.ts`. Everything below about fuzzy matching
 > applies only while it's on.
 >
+> **Live rooms** have their own **Autocorrect** switch on the host console (needs migration 0008). It works at any time, even
+> mid-question, and only affects that room; until the host touches it, the room follows the default above.
+>
 > **Small words never matter** (autocorrect on or off): "the, a, an, of, and, to, is, my, our, your, you, thy, thee, who,
 > that" are ignored on both sides, so "Lord Hosts" = "The LORD of Hosts" and "Abram to Abraham" = "Abram - Abraham". It
 > counts straight away (no "Did you mean"). If two answers of a prompt look the same without their small words, only their

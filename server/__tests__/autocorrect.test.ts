@@ -100,6 +100,42 @@ describe("game modes with autocorrect off", () => {
     expect(await practice(() => ({ valid: true, canonical: "Zz Testperson", reference: "Genesis 1:1", reason: "t" }))("zz testperson")).toMatchObject({ status: "accepted" });
   });
 
+  it("Live: the host can switch it on and off mid-question, for that room only", async () => {
+    const store = new MemoryLiveStore();
+    const broadcaster: Broadcaster = { realtimeFor: () => null, send: async () => {} };
+    // The judge always "recognises" a different spelling, so it must follow the switch too.
+    const judge = judgeDeps(() => ({ valid: true, canonical: "Zz Testpersson", reference: "Genesis 1:1", reason: "t" }));
+    const handler = createLiveHandler({ now: () => T0, random: Math.random, store: () => store, broadcaster: () => broadcaster, sleep: async () => {}, judge });
+    const start = async () => {
+      let room = await call<LiveHostResponse>(handler, { action: "create" });
+      const host = (op: string, extra = {}) => call<LiveHostResponse>(handler, { action: "host", hostToken: room.hostToken, op, ...extra });
+      while (getPrompt(room.host.prompts[0]!.id)!.closed_set) room = await host("swap", { index: 0 });
+      const ann = await call<LiveJoinResponse>(handler, { action: "join", code: room.snapshot.code, nickname: "Ann" });
+      await call(handler, { action: "join", code: room.snapshot.code, nickname: "Bo" });
+      await host("start");
+      const answer = (text: string, confirm?: boolean) => call<LiveAnswerResponse>(handler, { action: "answer", playerToken: ann.playerToken, index: 0, text, confirm });
+      return { room, host, answer, ...typoFor(room.host.prompts[0]!.id) };
+    };
+    const a = await start();
+    const b = await start();
+    expect(a.room.host.autocorrect).toBe(false); // follows the app's default until touched
+
+    expect((await a.host("autocorrect", { on: true })).host.autocorrect).toBe(true);
+    expect(await a.answer(a.typo)).toEqual({ status: "confirm", suggestion: a.canonical });
+    expect(await a.answer("zz testperson")).toEqual({ status: "confirm", suggestion: "Zz Testpersson" });
+    expect(await b.answer(b.typo)).toMatchObject({ status: "rejected" }); // the other room is untouched
+
+    // Off again while "Did you mean …?" is showing: confirming it no longer counts.
+    expect((await a.host("autocorrect", { on: false })).host.autocorrect).toBe(false);
+    expect(await a.answer(a.typo, true)).toMatchObject({ status: "rejected" });
+    expect(await a.answer("zz testperson", true)).toMatchObject({ status: "rejected" });
+
+    // The host's "off" also beats an app default of on.
+    vi.stubEnv("AUTOCORRECT", "on");
+    expect(await a.answer(a.typo)).toMatchObject({ status: "rejected" });
+    expect(await b.answer(b.typo)).toEqual({ status: "confirm", suggestion: b.canonical });
+  });
+
   it("Live: a typo is rejected; the exact answer locks", async () => {
     const clock = { t: T0 };
     const store = new MemoryLiveStore();
