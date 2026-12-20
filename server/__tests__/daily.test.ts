@@ -7,7 +7,7 @@ import { DAILY_MESSAGES, cleanNickname, createDailyHandler } from "../daily";
 import { NO_REPEAT_DAYS, SCHEDULE_EPOCH, dailyPromptIds, dayKey, seededRandom } from "../daily-schedule";
 import { MemoryDailyStore } from "../daily-store";
 
-// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+// These suites cover autocorrect ON (the default; server/config.ts). Exact-only mode: autocorrect.test.ts.
 beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
 afterEach(() => vi.unstubAllEnvs());
 

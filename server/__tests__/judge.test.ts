@@ -17,7 +17,7 @@ import {
 } from "../judge";
 import { MemoryJudgeStore } from "../judge-store";
 
-// These suites cover autocorrect ON; it is off by default (server/config.ts, see autocorrect.test.ts).
+// These suites cover autocorrect ON (the default; server/config.ts). Exact-only mode: autocorrect.test.ts.
 beforeEach(() => vi.stubEnv("AUTOCORRECT", "on"));
 afterEach(() => vi.unstubAllEnvs());
 

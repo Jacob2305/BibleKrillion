@@ -1,4 +1,4 @@
-/** Autocorrect OFF (the default): answers must be typed exactly, or as a listed alias. */
+/** Autocorrect OFF (AUTOCORRECT=off): answers must be typed exactly, or as a listed alias. It is ON by default. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnswerResponse } from "../../lib/game/api-types";
 import type { LiveAnswerResponse, LiveHostResponse, LiveJoinResponse } from "../../lib/game/live-types";
@@ -56,7 +56,7 @@ function practice(verdict?: () => Verdict) {
 }
 
 beforeEach(() => {
-  vi.stubEnv("AUTOCORRECT", "");
+  vi.stubEnv("AUTOCORRECT", "off");
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -65,8 +65,9 @@ afterEach(() => {
 });
 
 describe("autocorrect switch", () => {
-  it("is off unless AUTOCORRECT turns it on", () => {
-    expect(autocorrectEnabled()).toBe(false);
+  it("is on unless AUTOCORRECT turns it off", () => {
+    vi.stubEnv("AUTOCORRECT", "");
+    expect(autocorrectEnabled()).toBe(true);
     vi.stubEnv("AUTOCORRECT", "on");
     expect(autocorrectEnabled()).toBe(true);
     vi.stubEnv("AUTOCORRECT", "off");

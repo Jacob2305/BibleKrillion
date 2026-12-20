@@ -24,11 +24,11 @@ export function isDeployed(): boolean {
 
 /**
  * Autocorrect: fuzzy "Did you mean …?" suggestions for misspelled answers, plus
- * the AI judge's spelling fixes. OFF by default (answers must be typed exactly,
- * or as a listed alias; case, punctuation and "the/saint/king…" still don't
- * matter). Turn it back on with AUTOCORRECT=on, or flip the default here.
+ * the AI judge's spelling fixes. ON by default (the player always confirms a
+ * suggestion). AUTOCORRECT=off makes answers exact-only (or a listed alias), or
+ * flip the default here.
  */
-const AUTOCORRECT_DEFAULT = false;
+const AUTOCORRECT_DEFAULT = true;
 
 export function autocorrectEnabled(): boolean {
   const v = (process.env.AUTOCORRECT ?? "").trim().toLowerCase();
